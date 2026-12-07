@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dhaka Hustle 3D — Ep 1</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="hud-top">
+    <div class="stat-pill taka-pill">
+      <span class="label">TAKA</span>
+      <span id="taka-display">৳ 0</span>
+    </div>
+    <div class="stat-pill mode-pill">
+      <span id="mode-display">Mode: Piggyback</span>
+      <span id="landmark-display">Near: Sangsad Bhaban</span>
+    </div>
+    <button id="btn-garage" class="hud-btn">🚲 Vehicles</button>
+  </div>
+
+  <!-- Mission / Passenger Prompt -->
+  <div id="mission-banner">
+    <span id="mission-text">Find a glowing Yellow passenger to carry piggyback!</span>
+    <span id="distance-text"></span>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="hidden"></div>
+
+  <!-- Touch Controls -->
+  <div id="controls-layer">
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+
+    <div id="action-buttons">
+      <button id="btn-horn" class="action-btn secondary">🔔</button>
+      <button id="btn-boost" class="action-btn primary">⚡</button>
+    </div>
+  </div>
+
+  <!-- Garage / Vehicle Unlock Modal -->
+  <div id="garage-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Dhaka Garage</h2>
+        <button id="btn-close-garage" class="close-btn">✕</button>
+      </div>
+      <div class="vehicle-list" id="vehicle-list"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
