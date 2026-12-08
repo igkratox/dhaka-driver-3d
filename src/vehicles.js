@@ -35,40 +35,117 @@ export const VEHICLES = [
 
 export function createPersonMesh(shirtColor = 0x2563eb, pantsColor = 0x1e293b) {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xd99b66 });
-  const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
-  const pantsMat = new THREE.MeshLambertMaterial({ color: pantsColor });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98a5b, roughness: 0.68, metalness: 0.02 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.82, metalness: 0.04 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.88, metalness: 0.02 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.55, metalness: 0.1 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.78 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 });
 
-  // Legs
-  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.75, 0.28), pantsMat);
-  leftLeg.position.set(-0.18, 0.375, 0);
-  leftLeg.name = 'leftLeg';
-  g.add(leftLeg);
+  const bodyGroup = new THREE.Group();
+  bodyGroup.name = 'bodyGroup';
+  g.add(bodyGroup);
 
-  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.75, 0.28), pantsMat);
-  rightLeg.position.set(0.18, 0.375, 0);
-  rightLeg.name = 'rightLeg';
-  g.add(rightLeg);
+  // Helper for articulated leg (pivot at hip y = 0.88)
+  function makeLeg(xOffset, name) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(xOffset, 0.88, 0);
+    legPivot.name = name;
 
-  // Torso
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.85, 0.4), shirtMat);
-  torso.position.y = 1.18;
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.32, 6, 10), pantsMat);
+    thigh.position.y = -0.22;
+    thigh.castShadow = true;
+    legPivot.add(thigh);
+
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.34, 6, 10), pantsMat);
+    shin.position.y = -0.58;
+    shin.castShadow = true;
+    legPivot.add(shin);
+
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.3), shoeMat);
+    shoe.position.set(0, -0.82, 0.05);
+    shoe.castShadow = true;
+    legPivot.add(shoe);
+
+    return legPivot;
+  }
+
+  // Helper for articulated arm (pivot at shoulder y = 1.44)
+  function makeArm(xOffset, name) {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(xOffset, 1.44, 0);
+    armPivot.name = name;
+
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.18, 6, 10), shirtMat);
+    sleeve.position.y = -0.13;
+    sleeve.castShadow = true;
+    armPivot.add(sleeve);
+
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.24, 6, 10), skinMat);
+    forearm.position.y = -0.38;
+    forearm.castShadow = true;
+    armPivot.add(forearm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 8), skinMat);
+    hand.position.y = -0.56;
+    armPivot.add(hand);
+
+    return armPivot;
+  }
+
+  bodyGroup.add(makeLeg(-0.14, 'leftLeg'));
+  bodyGroup.add(makeLeg(0.14, 'rightLeg'));
+  bodyGroup.add(makeArm(-0.31, 'leftArm'));
+  bodyGroup.add(makeArm(0.31, 'rightArm'));
+
+  // Pelvis / Belt
+  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.21, 0.16, 12), pantsMat);
+  pelvis.position.y = 0.9;
+  pelvis.castShadow = true;
+  bodyGroup.add(pelvis);
+
+  // Torso (tapered realistic chest/waist)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.21, 0.56, 12), shirtMat);
+  torso.scale.set(1.05, 1, 0.68);
+  torso.position.y = 1.24;
   torso.castShadow = true;
-  g.add(torso);
+  bodyGroup.add(torso);
 
-  // Head
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), skinMat);
-  head.position.y = 1.88;
+  // Shoulders cap
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.34, 6, 10), shirtMat);
+  shoulders.rotation.z = Math.PI / 2;
+  shoulders.position.y = 1.47;
+  shoulders.castShadow = true;
+  bodyGroup.add(shoulders);
+
+  // Neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.14, 10), skinMat);
+  neck.position.y = 1.58;
+  bodyGroup.add(neck);
+
+  // Head (sculpted sphere)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), skinMat);
+  head.scale.set(0.92, 1.06, 0.96);
+  head.position.y = 1.78;
   head.castShadow = true;
-  g.add(head);
+  bodyGroup.add(head);
 
-  // Hair
-  const hair = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.16, 0.48),
-    new THREE.MeshLambertMaterial({ color: 0x0f172a })
-  );
-  hair.position.y = 2.12;
-  g.add(hair);
+  // Hair cap
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.198, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  hair.scale.set(0.95, 1.05, 0.98);
+  hair.position.set(0, 1.8, -0.015);
+  hair.rotation.x = -0.15;
+  bodyGroup.add(hair);
+
+  // Facial details (eyes + nose)
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
+  eyeL.position.set(-0.065, 1.8, 0.165);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.065;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 6), skinMat);
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 1.76, 0.19);
+  bodyGroup.add(eyeL, eyeR, nose);
 
   return g;
 }

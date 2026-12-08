@@ -39,24 +39,50 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7dd3fc);
-scene.fog = new THREE.Fog(0xbae6fd, 90, 260);
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0xcbe7f5, 95, 290);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 400);
+// Realistic gradient sky dome
+(() => {
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 16; skyCanvas.height = 256;
+  const sctx = skyCanvas.getContext('2d');
+  const grad = sctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#1d6fa5');
+  grad.addColorStop(0.42, '#5cb3e8');
+  grad.addColorStop(0.55, '#cce8f7');
+  grad.addColorStop(0.65, '#fef3c7');
+  grad.addColorStop(1.0, '#334155');
+  sctx.fillStyle = grad;
+  sctx.fillRect(0, 0, 16, 256);
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(360, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false })
+  );
+  scene.add(skyDome);
+})();
 
-// Lights
-const hemiLight = new THREE.HemisphereLight(0xfef9c3, 0x334155, 0.85);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 450);
+
+// Lights (warm tropical Dhaka afternoon sun + sky fill)
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f4d36, 0.9);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
-dirLight.position.set(80, 120, 60);
+const dirLight = new THREE.DirectionalLight(0xfff5dc, 1.35);
+dirLight.position.set(85, 115, 65);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.bias = -0.0005;
 dirLight.shadow.camera.near = 10;
 dirLight.shadow.camera.far = 320;
-const d = 140;
+const d = 145;
 dirLight.shadow.camera.left = -d;
 dirLight.shadow.camera.right = d;
 dirLight.shadow.camera.top = d;
@@ -410,6 +436,104 @@ function resolvesCollision(nx, nz, radius = 1.2) {
   return { x, z };
 }
 
+// --- Landscape Orientation & Start Gate ---
+let gameStarted = false;
+const startOverlay = document.getElementById('start-overlay');
+const rotatePrompt = document.getElementById('rotate-prompt');
+const startPrompt = document.getElementById('start-prompt');
+const startBtn = document.getElementById('btn-start-game');
+
+function isLandscape() {
+  return window.innerWidth >= window.innerHeight;
+}
+
+function updateOrientationUI() {
+  const land = isLandscape();
+  if (!land) {
+    startOverlay.classList.remove('hidden');
+    rotatePrompt.classList.remove('hidden');
+    startPrompt.classList.add('hidden');
+  } else if (!gameStarted) {
+    startOverlay.classList.remove('hidden');
+    rotatePrompt.classList.add('hidden');
+    startPrompt.classList.remove('hidden');
+  } else {
+    startOverlay.classList.add('hidden');
+    rotatePrompt.classList.add('hidden');
+    startPrompt.classList.add('hidden');
+  }
+}
+
+startBtn.addEventListener('click', () => {
+  if (!isLandscape()) return;
+  gameStarted = true;
+  updateOrientationUI();
+  try {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch (_) {}
+});
+
+window.addEventListener('orientationchange', () => setTimeout(updateOrientationUI, 120));
+updateOrientationUI();
+
+// --- GTA TPP Camera Orbit Controls ---
+let camYaw = 0;      // 0 = camera behind +Z looking toward -Z (Sangsad Bhaban)
+let camPitch = 0.24; // slight over-the-shoulder angle
+let camTouchId = null;
+let camLastX = 0;
+let camLastY = 0;
+let camMouseDown = false;
+
+canvas.addEventListener('touchstart', (e) => {
+  if (!gameStarted || camTouchId !== null) return;
+  const t = e.changedTouches[0];
+  camTouchId = t.identifier;
+  camLastX = t.clientX;
+  camLastY = t.clientY;
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (camTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === camTouchId) {
+      const dx = t.clientX - camLastX;
+      const dy = t.clientY - camLastY;
+      camLastX = t.clientX;
+      camLastY = t.clientY;
+      camYaw -= dx * 0.0065;
+      camPitch = Math.max(0.06, Math.min(0.85, camPitch + dy * 0.005));
+    }
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === camTouchId) camTouchId = null;
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!gameStarted) return;
+  camMouseDown = true;
+  camLastX = e.clientX;
+  camLastY = e.clientY;
+});
+window.addEventListener('mousemove', (e) => {
+  if (!camMouseDown) return;
+  const dx = e.clientX - camLastX;
+  const dy = e.clientY - camLastY;
+  camLastX = e.clientX;
+  camLastY = e.clientY;
+  camYaw -= dx * 0.006;
+  camPitch = Math.max(0.06, Math.min(0.85, camPitch + dy * 0.0045));
+});
+window.addEventListener('mouseup', () => { camMouseDown = false; });
+
 // --- Main Loop ---
 updateTakaHUD();
 syncPlayerVisual();
@@ -417,6 +541,7 @@ spawnNewMission();
 
 const clock = new THREE.Clock();
 let walkPhase = 0;
+let idlePhase = 0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -430,10 +555,19 @@ function animate() {
   if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
   if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
 
-  const mag = Math.hypot(mx, mz);
+  const canPlay = gameStarted && isLandscape();
+  const mag = canPlay ? Math.hypot(mx, mz) : 0;
+
   if (mag > 0.08) {
-    const nx = mx / Math.max(mag, 1);
-    const nz = mz / Math.max(mag, 1);
+    const rawX = mx / Math.max(mag, 1);
+    const rawZ = mz / Math.max(mag, 1);
+
+    // Camera-relative GTA movement
+    const sinY = Math.sin(camYaw);
+    const cosY = Math.cos(camYaw);
+    const nx = rawX * cosY + rawZ * sinY;
+    const nz = -rawX * sinY + rawZ * cosY;
+
     const v = VEHICLES.find((x) => x.id === state.activeVehicle);
     const isBoosting = input.boost || keys['ShiftLeft'];
     const speed = isBoosting ? v.boostSpeed : v.speed;
@@ -449,18 +583,40 @@ function animate() {
     let diff = targetRot - playerRoot.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    playerRoot.rotation.y += diff * Math.min(1, dt * 10);
+    playerRoot.rotation.y += diff * Math.min(1, dt * 11);
 
-    // Simple leg swing animation in piggyback mode
+    // Articulated human walk/run animation
     if (state.activeVehicle === 'piggyback') {
       walkPhase += dt * (isBoosting ? 16 : 11);
-      const l = piggyMesh.getObjectByName('leftLeg');
-      const r = piggyMesh.getObjectByName('rightLeg');
-      if (l && r) {
-        l.rotation.x = Math.sin(walkPhase) * 0.6;
-        r.rotation.x = -Math.sin(walkPhase) * 0.6;
+      const swing = Math.sin(walkPhase) * 0.65;
+      const lLeg = piggyMesh.getObjectByName('leftLeg');
+      const rLeg = piggyMesh.getObjectByName('rightLeg');
+      const lArm = piggyMesh.getObjectByName('leftArm');
+      const rArm = piggyMesh.getObjectByName('rightArm');
+      const body = piggyMesh.getObjectByName('bodyGroup');
+      if (lLeg && rLeg) {
+        lLeg.rotation.x = swing;
+        rLeg.rotation.x = -swing;
       }
+      if (lArm && rArm) {
+        lArm.rotation.x = -swing * 0.8;
+        rArm.rotation.x = swing * 0.8;
+      }
+      if (body) body.position.y = Math.abs(Math.sin(walkPhase)) * 0.06;
     }
+  } else if (state.activeVehicle === 'piggyback') {
+    // Gentle idle reset + breathing
+    idlePhase += dt * 2.2;
+    const lLeg = piggyMesh.getObjectByName('leftLeg');
+    const rLeg = piggyMesh.getObjectByName('rightLeg');
+    const lArm = piggyMesh.getObjectByName('leftArm');
+    const rArm = piggyMesh.getObjectByName('rightArm');
+    const body = piggyMesh.getObjectByName('bodyGroup');
+    if (lLeg) lLeg.rotation.x *= 0.85;
+    if (rLeg) rLeg.rotation.x *= 0.85;
+    if (lArm) lArm.rotation.x *= 0.85;
+    if (rArm) rArm.rotation.x *= 0.85;
+    if (body) body.position.y = Math.sin(idlePhase) * 0.015;
   }
 
   // Update traffic
@@ -488,7 +644,7 @@ function animate() {
     playerRoot.position.z
   )}`;
 
-  // Point compass arrow toward objective (in world space relative to player)
+  // Point compass arrow toward objective
   const worldAngle = Math.atan2(
     targetSpot.x - playerRoot.position.x,
     targetSpot.z - playerRoot.position.z
@@ -498,16 +654,23 @@ function animate() {
   // Pulse beacon
   beaconRing.scale.setScalar(1 + Math.sin(clock.elapsedTime * 5) * 0.12);
 
-  if (distToTarget < 4.5) {
+  if (canPlay && distToTarget < 4.5) {
     if (!mission.carrying) startDropoff();
     else completeMission();
   }
 
-  // Smooth 3rd-person follow camera
-  const camOffset = new THREE.Vector3(0, 14, 22);
-  const desiredCamPos = playerRoot.position.clone().add(camOffset);
-  camera.position.lerp(desiredCamPos, Math.min(1, dt * 6));
-  camera.lookAt(playerRoot.position.x, playerRoot.position.y + 1.5, playerRoot.position.z);
+  // GTA-style Third-Person Perspective (TPP) orbit camera
+  const camDist = state.activeVehicle === 'piggyback' ? 6.6 : 9.6;
+  const lookY = state.activeVehicle === 'piggyback' ? 1.55 : 1.85;
+  const horizDist = Math.cos(camPitch) * camDist;
+  const vertDist = Math.sin(camPitch) * camDist + 1.3;
+  const desiredCamPos = new THREE.Vector3(
+    playerRoot.position.x + Math.sin(camYaw) * horizDist,
+    playerRoot.position.y + vertDist,
+    playerRoot.position.z + Math.cos(camYaw) * horizDist
+  );
+  camera.position.lerp(desiredCamPos, Math.min(1, dt * 10));
+  camera.lookAt(playerRoot.position.x, playerRoot.position.y + lookY, playerRoot.position.z);
 
   renderer.render(scene, camera);
 }
@@ -516,6 +679,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  updateOrientationUI();
 });
 
 animate();
